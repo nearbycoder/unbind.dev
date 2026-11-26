@@ -26,6 +26,7 @@ RUN set -eu; \
     sha256sum unbind-* > SHA256SUMS
 
 FROM debian:bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl && rm -rf /var/lib/apt/lists/*
 ENV PORT=8080 \
     UNBIND_SITE_DIR=/srv/unbind/site \
     UNBIND_DOWNLOAD_DIR=/srv/unbind/downloads

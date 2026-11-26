@@ -235,11 +235,18 @@ jobs:
           retention-days: 7
 
   deploy:
-    name: Deploy to Railway
-    if: github.ref == 'refs/heads/main'
+    name: Deploy the verified image to Coolify
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     needs: build
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/nearbycoder/unbind-web
+      COOLIFY_HOOK: https://hooks.yeeet.15.235.108.252.sslip.io/unbind
+      EDGE_IP: 15.235.108.252
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -256,55 +263,60 @@ jobs:
         run: |
           for name in unbind-linux-amd64 unbind-linux-arm64 unbind-darwin-amd64 \
             unbind-darwin-arm64 unbind-windows-amd64.exe unbind-windows-arm64.exe; do
-            test -s "$name"
+              test -s "$name"
           done
           sha256sum unbind-* > SHA256SUMS
 
-      - name: Install Railway CLI
+      - name: Build and verify the production image
         run: |
-          npm install --prefix "$RUNNER_TEMP/railway-cli" @railway/cli@5.62.1
-          printf '%s\n' "$RUNNER_TEMP/railway-cli/node_modules/.bin" >> "$GITHUB_PATH"
-
-      - name: Deploy the current commit
-        env:
-          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
-          RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
-          RAILWAY_ENVIRONMENT_ID: ${{ vars.RAILWAY_ENVIRONMENT_ID }}
-          RAILWAY_SERVICE_ID: ${{ vars.RAILWAY_SERVICE_ID }}
-        run: |
-          : "${RAILWAY_TOKEN:?Set the RAILWAY_TOKEN Actions secret}"
-          : "${RAILWAY_PROJECT_ID:?Set the RAILWAY_PROJECT_ID Actions variable}"
-          : "${RAILWAY_ENVIRONMENT_ID:?Set the RAILWAY_ENVIRONMENT_ID Actions variable}"
-          : "${RAILWAY_SERVICE_ID:?Set the RAILWAY_SERVICE_ID Actions variable}"
-          railway up --yes --no-gitignore --ci \
-            --project "$RAILWAY_PROJECT_ID" \
-            --environment "$RAILWAY_ENVIRONMENT_ID" \
-            --service "$RAILWAY_SERVICE_ID" \
-            --message "Deploy ${GITHUB_SHA}"
-
-      - name: Verify production and published downloads
-        run: |
-          curl -fsS --retry 5 --max-time 15 https://unbind.dev/healthz | grep -Fx ok
-          curl -fsS --retry 5 --max-time 15 https://unbind.dev/downloads/SHA256SUMS \
-            | diff -u dist/SHA256SUMS -
-
-      - name: Test the installed binary checksum
-        shell: bash
-        run: |
+          docker build --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "$IMAGE:$GITHUB_SHA" .
+          test_url=http://127.0.0.1:18080
+          docker run -d --name unbind-verify -p 127.0.0.1:18080:8080 "$IMAGE:$GITHUB_SHA"
           UNBIND_BIN_DIR="$(mktemp -d)"
           export UNBIND_BIN_DIR
-          trap 'rm -rf "$UNBIND_BIN_DIR"' EXIT
-
-          curl -fsS --retry 5 --max-time 15 https://unbind.dev/install.sh | cmp site/install.sh -
-          sh site/install.sh
-          sh site/install.sh --verify
-
+          trap 'docker rm -f unbind-verify; rm -rf "$UNBIND_BIN_DIR"' EXIT
+          curl -fsS --retry 10 --retry-all-errors --retry-delay 1 "$test_url/healthz" | grep -Fx ok
+          curl -fsS "$test_url/downloads/SHA256SUMS" | diff -u dist/SHA256SUMS -
+          curl -fsS "$test_url/install.sh" | cmp site/install.sh -
+          sh site/install.sh "$test_url"
+          sh site/install.sh --verify "$test_url"
           printf '\nchecksum test\n' >> "$UNBIND_BIN_DIR/unbind"
-          if result=$(sh site/install.sh --verify 2>&1); then
+          if result=$(sh site/install.sh --verify "$test_url" 2>&1); then
             echo 'The installer accepted a modified executable.' >&2
             exit 1
           fi
           printf '%s\n' "$result" | grep -F 'Checksum mismatch'
+
+      - name: Publish the verified image
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:$GITHUB_SHA"
+          docker tag "$IMAGE:$GITHUB_SHA" "$IMAGE:main"
+          docker push "$IMAGE:main"
+
+      - name: Deploy and verify the Coolify origin
+        env:
+          COOLIFY_TOKEN: ${{ secrets.UNBIND_COOLIFY_TOKEN }}
+        run: |
+          : "${COOLIFY_TOKEN:?Configure the Unbind Coolify token}"
+          reply=$(curl -fsS --max-time 20 -X POST -H "Authorization: Bearer $COOLIFY_TOKEN" "$COOLIFY_HOOK/deploy")
+          deployment=$(jq -er '.deployments[0].deployment_uuid' <<< "$reply")
+          deadline=$((SECONDS + 240))
+          while (( SECONDS < deadline )); do
+            state=$(curl -fsS --max-time 12 -H "Authorization: Bearer $COOLIFY_TOKEN" \
+              "$COOLIFY_HOOK/deployments/$deployment" | jq -er '.status')
+            case "$state" in
+              finished) break ;;
+              failed|cancelled) exit 1 ;;
+            esac
+            sleep 5
+          done
+          test "$state" = finished
+          curl -fsS --resolve "unbind.dev:443:$EDGE_IP" https://unbind.dev/healthz | grep -Fx ok
+          curl -fsS --resolve "unbind.dev:443:$EDGE_IP" https://unbind.dev/downloads/SHA256SUMS | diff -u dist/SHA256SUMS -
 
   release:
     name: Publish signed version
