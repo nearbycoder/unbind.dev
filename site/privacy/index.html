@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="What Unbind shares with peers and connection services, what stays on your device, how long records last, and how to revoke access or delete data.">
+  <meta name="referrer" content="no-referrer">
+  <title>Unbind privacy policy</title>
+  <link rel="canonical" href="https://unbind.dev/privacy/">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/guide/guide.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header shell">
+    <a class="brand" href="/" aria-label="Unbind home"><img src="/icon.svg" width="32" height="32" alt="">unbind</a>
+    <nav aria-label="Main navigation">
+      <a href="/#features">Features</a>
+      <a href="/#how-it-works">How it works</a>
+      <a href="/guide/">Guide</a>
+      <a class="nav-download" href="/downloads/">Downloads</a>
+    </nav>
+  </header>
+  <main id="main" class="shell guide">
+    <header class="guide-intro">
+      <h1>Privacy policy<span>.</span></h1>
+      <p class="intro">Unbind sends service traffic and files directly between two computers. Connection services help the computers find each other and can see network details during setup.</p>
+      <p class="hero-platforms">Last updated <time datetime="2026-12-30">December 30, 2026</time></p>
+    </header>
+
+    <div class="guide-layout">
+      <nav class="guide-contents" aria-labelledby="contents-heading">
+        <h2 id="contents-heading">On this page</h2>
+        <ul>
+          <li><a href="#sharing">What peers receive</a></li>
+          <li><a href="#access">Consent and identity</a></li>
+          <li><a href="#connection">Connection services</a></li>
+          <li><a href="#device">Data on your device</a></li>
+          <li><a href="#diagnostics">Diagnostics and logs</a></li>
+          <li><a href="#website">Website and downloads</a></li>
+          <li><a href="#contact">Privacy requests</a></li>
+        </ul>
+      </nav>
+
+      <div class="guide-body">
+        <section id="sharing" aria-labelledby="sharing-heading">
+          <h2 id="sharing-heading">What peers receive</h2>
+          <p>This policy covers the Unbind command-line client (CLI), Unbind Desktop, unbind.dev and its hosted rendezvous service. You can use Unbind without an account.</p>
+          <p>You choose which TCP or UDP services to share, which invite to join, or which file to send or receive. The two computers exchange traffic over an encrypted WebRTC data channel. The rendezvous and STUN servers help set up the connection. They do not receive forwarded traffic or file contents.</p>
+          <p>For a named service, the guest sends the route name and protocol to the host. The shared service receives the requests you send, which can include personal information or credentials. Unbind’s encryption ends at the two computers. Use the service’s own authentication and encryption, especially if the host forwards traffic to another machine.</p>
+          <p>For a file transfer, the recipient receives the file contents, size and SHA-256 checksum. Unbind checks the temporary copy before saving it at the destination you choose. Peers and services may keep copies or logs of what they receive. Ending a session cannot erase those copies.</p>
+        </section>
+
+        <section id="access" aria-labelledby="access-heading">
+          <h2 id="access-heading">Consent and device identity</h2>
+          <p><strong>Treat the complete invite or QR code like a password.</strong> Anyone with it can request access and, by default, connect while the invite is active. Share it privately and only share data you have permission to disclose.</p>
+          <p>Opening the join page alone does not start forwarding. Guests start a connection in the app or CLI. To disconnect, choose <strong>Stop</strong> in <strong>Sessions</strong> or end the command. To prevent automatic retries after an interruption, turn off <strong>Reconnect after an interruption</strong> or use <code>--no-reconnect</code>.</p>
+          <p>The secret after <code>#</code> in the invite lets each client verify that the other holds the invite. Your browser leaves this part out of the request for the join page. The page reads it locally to prepare the app link and CLI command. The clients send authentication codes to rendezvous and keep the invite secret out of those requests.</p>
+          <p>Device identification is optional. If you choose <strong>Identify this device to the host</strong> or <code>--identify</code>, Unbind includes your device’s Ed25519 public key and signature in the connection offer. The rendezvous service and host can see that proof and recognize the same key across attempts. The private key stays on your device. This proves control of a key, without verifying a person’s name.</p>
+          <p>Hosts can require approval, decline a guest, limit an invite to one use or set an expiry. <strong>Approve and remember</strong> stores a fingerprint on the host so that device can skip later approvals with a valid invite. To end access, <a href="/guide/#invites">revoke the invite</a> or stop the share.</p>
+        </section>
+
+        <section id="connection" aria-labelledby="connection-heading">
+          <h2 id="connection-heading">Connection services</h2>
+          <h3>Rendezvous</h3>
+          <p>By default, the host registers an invite with unbind.dev over HTTPS. The guest contacts the server named in the invite. To match peers and deliver their connection offers and answers, the server processes random room and peer identifiers, a separate host credential, timing information, authentication codes and WebRTC connection details.</p>
+          <p>These details can include local and public IP addresses, UDP ports, temporary connection credentials, certificate fingerprints and any optional device proof. The server can read the setup messages. The host receives the guest’s offer before deciding whether to approve the connection.</p>
+          <p><strong>How long setup data lasts.</strong> The hosted service keeps rooms and messages in memory. A room stays active while the host checks in. A valid close request removes it immediately. Otherwise it expires after 60 seconds without a host check-in. An offer expires after 90 seconds. An answer restarts that 90-second timer for the pair. The server removes expired entries as it handles requests and runs a cleanup every 15 seconds.</p>
+          <h3>Address discovery and other options</h3>
+          <p>By default, Unbind sends STUN requests to <a href="https://policies.google.com/privacy">Google</a> and <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare</a> to discover your public IP address and UDP port. These providers see the request, its source address, port and time. Each provider sets its own logging and retention practices.</p>
+          <p>Both peers can see network addresses and ports when testing a direct path. If you enable port mapping, Unbind asks your router for a temporary UDP mapping and requests removal on exit. A manually configured public endpoint is also shared during setup.</p>
+          <p>You can <a href="/guide/#network">choose other servers</a> or disable STUN with <code>--stun none</code> or <strong>none</strong> in desktop settings. Other operators set their own policies. <a href="/guide/#lan">LAN mode</a> runs rendezvous on the host and skips public STUN. It uses plain HTTP for setup, so use it on a trusted network. The peer data channel remains encrypted.</p>
+        </section>
+
+        <section id="device" aria-labelledby="device-heading">
+          <h2 id="device-heading">Data on your device</h2>
+          <p>Unbind keeps the following files on your computer. Stop active sessions and quit the app before editing or removing these files.</p>
+          <ul>
+            <li><strong>Profiles and settings.</strong> Names, service addresses, ports, invite rules and network settings remain until you edit or delete them. Desktop uses <code>desktop.toml</code> in the state folder. The CLI reads <code>unbind.toml</code> or the file you select with <code>--config</code>.</li>
+            <li><strong>Device identity.</strong> Remove a fingerprint from <code>trusted-devices</code> to forget that device. Deleting <code>device.ed25519</code> removes your private key. The next time you use a device identity, Unbind creates a new one. Other hosts must forget old fingerprints themselves.</li>
+            <li><strong>Sessions.</strong> Files in <code>sessions</code> hold a session ID, process ID, local control address and random access token. Unbind listens for control requests on loopback and checks the token. Normal shutdown removes the record. After a crash, you can remove stale records once all sessions have stopped.</li>
+          </ul>
+          <h3>Where to find the state folder</h3>
+          <dl class="guide-commands">
+            <div><dt>Windows</dt><dd><code>%LOCALAPPDATA%\unbind</code></dd></div>
+            <div><dt>macOS</dt><dd><code>~/Library/Application Support/Unbind</code></dd></div>
+            <div><dt>Linux</dt><dd><code>~/.local/state/unbind</code></dd></div>
+          </dl>
+          <p>Custom locations include <code>UNBIND_STATE_DIR</code> and, on macOS or Linux, <code>$XDG_STATE_HOME/unbind</code>. Keep these files private. Unbind relies on operating system permissions and does not separately encrypt the files.</p>
+          <p>If you opted into automatic startup, run <code>unbind stop PROFILE --at-login</code> with your profile name to stop it and remove its login registration. Delete received files separately at the destination you chose.</p>
+        </section>
+
+        <section id="diagnostics" aria-labelledby="diagnostics-heading">
+          <h2 id="diagnostics-heading">Diagnostics and logs</h2>
+          <p>During a session, Unbind tracks local listeners, peers, available device fingerprints, connection attempts, network paths and byte counts in memory. View these details in <strong>Sessions</strong> or with <code>unbind status</code>. Running <code>unbind doctor</code> or desktop diagnostics contacts the configured rendezvous and STUN services to test connectivity. The clients display results and errors locally and do not automatically upload a diagnostic report.</p>
+          <p>Terminal output and background logs can contain full invites, addresses, service names, file paths and errors. Background shares started with <code>unbind start</code> can write to <code>logs</code> in the state folder. These logs remain until you delete them. Your operating system, shell, browser, clipboard manager or messaging app may keep separate copies. Clear those histories separately and remove secrets before sharing diagnostics.</p>
+        </section>
+
+        <section id="website" aria-labelledby="website-heading">
+          <h2 id="website-heading">Website and downloads</h2>
+          <p>When you visit the site, use hosted rendezvous or download software, the servers handling the request receive your IP address, request path, time and HTTP headers. The rendezvous application does not write offers or answers to disk. Hosting infrastructure may keep access and error logs for operations, troubleshooting and abuse prevention. These logs follow the operator’s retention settings and can outlast the room.</p>
+          <p>Versioned downloads and CLI update checks use unbind.dev and <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub</a>. The requested file can reveal a release version, operating system and processor type. Package managers and external sites you choose to visit handle their own requests under their own policies.</p>
+          <h3>Website analytics</h3>
+          <p>The home, guide and downloads pages use <a href="https://github.com/nearbycoder/bloodhog/blob/main/docs/install.md">Bloodhog</a> without cookies to measure visits, download clicks, time on pages and website errors. The script sends the page path, selected campaign parameters, referring site, timestamps and event details, which can include error messages and stack traces, to <code>app.bloodhog.com</code>.</p>
+          <p>Bloodhog uses the IP address and browser information to count visitors with a daily identifier. Reports can include country, browser, operating system and device type. Analytics records omit the full IP address and browser identification string. The identifier changes daily. Events can remain in reports until removed by the site’s retention settings or deleted by the operator.</p>
+          <p>You can block <code>app.bloodhog.com</code> in your browser. The join page, this policy, the CLI and the desktop app do not load the analytics script.</p>
+        </section>
+
+        <section id="contact" aria-labelledby="contact-heading">
+          <h2 id="contact-heading">Privacy requests</h2>
+          <p>For questions or to ask about access, correction or deletion, email Unbind maintainer Josh Hamilton at <a href="mailto:nearbycoder@gmail.com">nearbycoder@gmail.com</a>. Describe which service you used and roughly when. Please leave out invite links, private keys and sensitive logs.</p>
+          <p>The maintainer uses your email address and message to respond. Correspondence can remain in the mailbox until deleted. Some records may have expired or may be impossible to associate with you. Unbind cannot remotely delete local files on either computer. Updates to this policy appear here with a revised date.</p>
+        </section>
+      </div>
+    </div>
+  </main>
+  <footer class="site-footer shell">
+    <p>Inspired by <a href="https://github.com/tailscale/tailcat">Tailcat by Tailscale</a>.</p>
+    <div class="footer-links">
+      <a href="/guide/">Guide</a>
+      <a href="/downloads/">Downloads</a>
+      <a href="https://github.com/nearbycoder/unbind.dev">Source on GitHub</a>
+      <a href="#main">Back to top</a>
+    </div>
+  </footer>
+</body>
+</html>
