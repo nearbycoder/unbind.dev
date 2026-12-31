@@ -87,6 +87,7 @@ def winget_manifests(version: str, base: str, assets: dict) -> dict[str, str]:
         + "PackageLocale: en-US\n"
         + f"Publisher: {PUBLISHER}\n"
         + f"PublisherUrl: {ORIGIN}\n"
+        + f"PrivacyUrl: {ORIGIN}/privacy/\n"
         + "PackageName: Unbind\n"
         + f"PackageUrl: {ORIGIN}\n"
         + "License: Unspecified\n"
